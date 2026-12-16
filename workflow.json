@@ -121,7 +121,7 @@
     },
     {
       "parameters": {
-        "content": "We can also use HubSpot.",
+        "content": "CRM Option: HubSpot / Airtable",
         "height": 144
       },
       "type": "n8n-nodes-base.stickyNote",
@@ -135,21 +135,21 @@
     },
     {
       "parameters": {
-        "content": "We can also use LLM chain node.",
+        "content": "AI Agent (Gemini / OpenAI / Claude)",
         "height": 144
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
         176,
-        -64
+        -48
       ],
       "id": "cef6f0a6-e7ae-4547-8151-7db527b82cf0",
       "name": "Sticky Note1"
     },
     {
       "parameters": {
-        "content": "We can also use Whatsapp Trigger\n",
+        "content": "Alt Trigger: WhatsApp / Form Webhook",
         "height": 144
       },
       "type": "n8n-nodes-base.stickyNote",
@@ -163,7 +163,7 @@
     },
     {
       "parameters": {
-        "content": "We can also send message on Slack.",
+        "content": "Alert Option: Slack / Email",
         "height": 144
       },
       "type": "n8n-nodes-base.stickyNote",
@@ -419,7 +419,7 @@
     "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": false
   },
-  "versionId": "4a0023d3-9a46-4461-bc94-728cd3cd4967",
+  "versionId": "4ee0511a-4c9b-4eb2-af82-095af835e7b4",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "5802d627ec84cdc7c6fce12ebacb2d67ea5b19fb7022cb2cb8994987b58bc94d"
