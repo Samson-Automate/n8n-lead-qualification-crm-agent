@@ -34,7 +34,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return items.map((item) => {\n  // HTTP Request ka output aksar 'data' string mein hota hai\n  const rawHtml = typeof item.json.data === \"string\"\n    ? item.json.data\n    : JSON.stringify(item.json);\n\n  // Tags, scripts aur styles hata kar clean text banayein\n  const cleanText = rawHtml\n    .replace(/<script[\\s\\S]*?<\\/script>/gi, \" \")\n    .replace(/<style[\\s\\S]*?<\\/style>/gi, \" \")\n    .replace(/<!--[\\s\\S]*?-->/g, \" \")\n    .replace(/<[^>]+>/g, \" \")\n    .replace(/&nbsp;/gi, \" \")\n    .replace(/&amp;/gi, \"&\")\n    .replace(/\\s+/g, \" \")\n    .trim()\n    .slice(0, 3500);\n\n  // Pichle Webhook node se original lead fields bhi saath rakhein\n  const webhookBody = $(\"Webhook\").first().json.body || {};\n\n  return {\n    json: {\n      name: webhookBody.name || \"\",\n      email: webhookBody.email || \"\",\n      company: webhookBody.company || \"\",\n      website: webhookBody.website || \"\",\n      message: webhookBody.message || \"\",\n      company_website_text: cleanText\n    }\n  };\n});"
+        "jsCode": "return items.map((item) => {\n  //// HTTP Request output is typically a 'data' string\n  const rawHtml = typeof item.json.data === \"string\"\n    ? item.json.data\n    : JSON.stringify(item.json);\n\n  // Remove tags, scripts, and styles to produce clean text\n  const cleanText = rawHtml\n    .replace(/<script[\\s\\S]*?<\\/script>/gi, \" \")\n    .replace(/<style[\\s\\S]*?<\\/style>/gi, \" \")\n    .replace(/<!--[\\s\\S]*?-->/g, \" \")\n    .replace(/<[^>]+>/g, \" \")\n    .replace(/&nbsp;/gi, \" \")\n    .replace(/&amp;/gi, \"&\")\n    .replace(/\\s+/g, \" \")\n    .trim()\n    .slice(0, 3500);\n\n  // Keep the original lead fields from the previous Webhook node as well\n  const webhookBody = $(\"Webhook\").first().json.body || {};\n\n  return {\n    json: {\n      name: webhookBody.name || \"\",\n      email: webhookBody.email || \"\",\n      company: webhookBody.company || \"\",\n      website: webhookBody.website || \"\",\n      message: webhookBody.message || \"\",\n      company_website_text: cleanText\n    }\n  };\n});"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -419,7 +419,7 @@
     "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": false
   },
-  "versionId": "4ee0511a-4c9b-4eb2-af82-095af835e7b4",
+  "versionId": "111fdd6c-f214-4bca-9c02-528856e9bb53",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "5802d627ec84cdc7c6fce12ebacb2d67ea5b19fb7022cb2cb8994987b58bc94d"
