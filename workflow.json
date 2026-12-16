@@ -1,0 +1,430 @@
+{
+  "name": "AI Inbound Lead Qualification & CRM Sync Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "inbound-lead",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -496,
+        0
+      ],
+      "id": "16a37ee3-b9fd-463f-b7db-083f93be6308",
+      "name": "Webhook",
+      "webhookId": "85b2be11-b8b1-4580-820b-4ab0414693d0"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.body.website }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -272,
+        0
+      ],
+      "id": "0faf4d13-1616-4714-bdfd-faed07bcb2e7",
+      "name": "HTTP Request",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map((item) => {\n  // HTTP Request ka output aksar 'data' string mein hota hai\n  const rawHtml = typeof item.json.data === \"string\"\n    ? item.json.data\n    : JSON.stringify(item.json);\n\n  // Tags, scripts aur styles hata kar clean text banayein\n  const cleanText = rawHtml\n    .replace(/<script[\\s\\S]*?<\\/script>/gi, \" \")\n    .replace(/<style[\\s\\S]*?<\\/style>/gi, \" \")\n    .replace(/<!--[\\s\\S]*?-->/g, \" \")\n    .replace(/<[^>]+>/g, \" \")\n    .replace(/&nbsp;/gi, \" \")\n    .replace(/&amp;/gi, \"&\")\n    .replace(/\\s+/g, \" \")\n    .trim()\n    .slice(0, 3500);\n\n  // Pichle Webhook node se original lead fields bhi saath rakhein\n  const webhookBody = $(\"Webhook\").first().json.body || {};\n\n  return {\n    json: {\n      name: webhookBody.name || \"\",\n      email: webhookBody.email || \"\",\n      company: webhookBody.company || \"\",\n      website: webhookBody.website || \"\",\n      message: webhookBody.message || \"\",\n      company_website_text: cleanText\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -48,
+        0
+      ],
+      "id": "e97a3eae-9c0f-44c3-9498-b1740b66db0a",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Lead Name: {{ $json.name }}\nEmail: {{ $json.email }}\nCompany: {{ $json.company }}\nWebsite: {{ $json.website }}\nMessage: {{ $json.message }}\n\nCleaned Company Website Text:\n{{ $json.company_website_text }}",
+        "options": {
+          "systemMessage": "You are an expert B2B Inbound Lead Qualification Specialist.\nEvaluate the incoming lead using their form details and their company's website text.\n\nReturn ONLY valid JSON (no markdown, no extra text) with these exact keys:\n{\n  \"tier\": \"Hot\" | \"Warm\" | \"Cold\",\n  \"score\": 0,\n  \"company_summary\": \"1-2 sentence overview of what the company does\",\n  \"pain_point\": \"core problem or goal mentioned by the lead\",\n  \"reason\": \"brief explanation for the tier and score\",\n  \"next_action\": \"specific next step for the sales team\"\n}\n\nScoring guide:\n- Hot (75-100): Clear business need, relevant company/team size, active timeline or high intent.\n- Warm (40-74): Relevant domain or genuine question, but timeline, budget, or exact scope is still unclear.\n- Cold (0-39): Vague inquiry, poor fit, spam, or low intent."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        176,
+        0
+      ],
+      "id": "2aecc911-f623-4112-814f-c8f73d65f0c5",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        176,
+        224
+      ],
+      "id": "eeb079c9-268a-43d0-b8dc-64d85240ec9d",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "mDCVSGJXVA7B2EJf",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawOutput = $input.first().json.output || \"\";\nconst cleanedJsonStr = rawOutput\n  .replace(/```json\\s*/gi, \"\")\n  .replace(/```\\s*/g, \"\")\n  .trim();\n\nlet parsed = {};\ntry {\n  parsed = JSON.parse(cleanedJsonStr);\n} catch (err) {\n  parsed = {\n    tier: \"Warm\",\n    score: 50,\n    company_summary: \"Could not parse structured AI output.\",\n    pain_point: \"Review raw AI response manually.\",\n    reason: rawOutput.slice(0, 300),\n    next_action: \"Sales rep to review lead manually\"\n  };\n}\n\nconst leadData = $(\"Code in JavaScript\").first().json;\n\nreturn [\n  {\n    json: {\n      name: leadData.name,\n      email: leadData.email,\n      company: leadData.company,\n      website: leadData.website,\n      message: leadData.message,\n      tier: parsed.tier || \"Warm\",\n      score: parsed.score ?? 50,\n      company_summary: parsed.company_summary || \"\",\n      pain_point: parsed.pain_point || \"\",\n      reason: parsed.reason || \"\",\n      next_action: parsed.next_action || \"\"\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        528,
+        0
+      ],
+      "id": "18d0a8b2-317b-415f-985e-5ffb1ba90c43",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "sendTo": "samsonpatras33@gmail.com",
+        "subject": "New Lead",
+        "emailType": "text",
+        "message": "=🚨 New Lead Qualified ({{ $json.tier }} |     Score: {{ $json.score }}/100)\n• Name: {{ $json.name }} ({{ $json.email }}) • Company: {{ $json.company }} — {{ $json.website }} \n• Company Summary: {{ $json.company_summary }} \n• Pain Point: {{ $json.pain_point }} \n• Why This Score: {{ $json.reason }} \n• Next Action: {{ $json.next_action }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        976,
+        0
+      ],
+      "id": "bfc36ecf-5f62-4de1-b7a5-2330993c7f1f",
+      "name": "Send a message",
+      "webhookId": "cc48d9c0-eb48-448c-b9e1-fb903ba84484",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xhET1pL2yBVeQgy7",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "We can also use HubSpot.",
+        "height": 144
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        688,
+        -48
+      ],
+      "id": "9a28308e-39e0-4984-b7f6-76436f225dc9",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "We can also use LLM chain node.",
+        "height": 144
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        176,
+        -64
+      ],
+      "id": "cef6f0a6-e7ae-4547-8151-7db527b82cf0",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "We can also use Whatsapp Trigger\n",
+        "height": 144
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -48
+      ],
+      "id": "0b59af0f-f2a3-421c-853e-b15a6926fe39",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "We can also send message on Slack.",
+        "height": 144
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        944,
+        -48
+      ],
+      "id": "c73b8d8f-f19c-4470-a575-4a146badb5ea",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "13zeHk8BPpu0r1YyXZS7N5dGiR9CrDQ5d74NkyFWHlW4",
+          "mode": "list",
+          "cachedResultName": "inbound_data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13zeHk8BPpu0r1YyXZS7N5dGiR9CrDQ5d74NkyFWHlW4/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/13zeHk8BPpu0r1YyXZS7N5dGiR9CrDQ5d74NkyFWHlW4/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ $json.name }}",
+            "email": "={{ $json.email }}",
+            "company": "={{ $json.company }}",
+            "website": "={{ $json.website }}",
+            "message": "={{ $json.message }}",
+            "tier": "={{ $json.tier }}",
+            "score": "={{ $json.score }}",
+            "company_summary": "={{ $json.company_summary }}",
+            "pain_point": "={{ $json.pain_point }}",
+            "reason": "={{ $json.reason }}",
+            "next_action": "={{ $json.next_action }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company",
+              "displayName": "company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "website",
+              "displayName": "website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tier",
+              "displayName": "tier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "score",
+              "displayName": "score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company_summary",
+              "displayName": "company_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "pain_point",
+              "displayName": "pain_point",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "next_action",
+              "displayName": "next_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        752,
+        0
+      ],
+      "id": "3aaaa711-5bb4-4969-8d50-1cc4ab8500a9",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "9feOmpIHUVKzc5Yk",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "vMIopqNKDaRdo1cR",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "4a0023d3-9a46-4461-bc94-728cd3cd4967",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5802d627ec84cdc7c6fce12ebacb2d67ea5b19fb7022cb2cb8994987b58bc94d"
+  },
+  "nodeGroups": [],
+  "id": "6gunntdKyTYJwJxK",
+  "tags": []
+}
