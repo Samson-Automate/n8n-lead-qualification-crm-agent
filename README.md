@@ -143,7 +143,7 @@ This workflow automates the entire inbound qualification pipeline in seconds:
 1. Click **Listen for test event** on the **Webhook** node and send a sample `POST` request with lead JSON data.
 2. Verify that every node executes cleanly, data appears in your CRM/sheet, and the summary email arrives.
 3. Toggle the workflow **Active** for live production traffic.
-
+![Global Error Handler](./screenshots/error-handler.png)
 ---
 
 ## 📁 Repository Structure
